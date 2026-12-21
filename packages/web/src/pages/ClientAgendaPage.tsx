@@ -14,51 +14,48 @@ import {
 import { listClientAgenda } from "../lib/agenda/client-api";
 import {
   formatDayHeading,
-  formatDayLabel,
   formatHour,
   formatClassMoment,
   formatInstantHour,
+  formatWeekdayChip,
   formatWeekRange,
+  formatWeekRangeShort,
   WEEKDAYS_SHORT,
 } from "../lib/agenda/format";
 import { ClassDetailSheet, type Rescheduling } from "./client/ClassDetailSheet";
+import { ClassItem } from "./client/ClassItem";
 import { ReservationHistory } from "./client/ReservationHistory";
-import { EmptyState, ErrorState, LoadingState } from "../components/states";
+import { QueryBlockState } from "../components/QueryBlockState";
+import { Badge, type BadgeTone } from "../components/ui/Badge";
+import { Button } from "../components/ui/Button";
+import { Chip } from "../components/ui/Chip";
+import { Pill } from "../components/ui/Pill";
+import { Segmented } from "../components/ui/Segmented";
+import { EmptyState } from "../components/ui/States";
 import { firstName } from "../lib/names";
 
 type AgendaTab = "upcoming" | "history";
 
-/** Controle "Próximas | Histórico" de AgendaMobile/. */
+/** Controle "Próximas | Histórico" da proposta. */
 const AGENDA_TABS: Array<{ value: AgendaTab; label: string }> = [
   { value: "upcoming", label: "Próximas" },
   { value: "history", label: "Histórico" },
 ];
 
-function availabilityText(item: ClientAgendaItem, style: "card" | "chip"): string {
+/**
+ * Vagas de uma aula em texto e tom do selo. O texto diz o estado (vagas, quase lotada, lotada) sem depender da cor:
+ * o tom só reforça (marca, aviso, erro).
+ */
+function availabilityBadge(item: ClientAgendaItem): { text: string; tone: BadgeTone } {
   const ratio = `${item.available}/${item.capacity}`;
   switch (availabilityLevel(item.available, item.capacity)) {
     case AvailabilityLevel.FULL:
-      return style === "card" ? `${ratio} vagas · lotada` : `${ratio} · lotada`;
+      return { text: `${ratio} · lotada`, tone: "err" };
     case AvailabilityLevel.ALMOST_FULL:
-      return style === "card" ? `${ratio} vagas · quase lotada` : `${ratio} · quase lotada`;
+      return { text: `${ratio} · quase lotada`, tone: "warn" };
     default:
-      return style === "card" ? `${ratio} vagas disponíveis` : `${ratio} vagas`;
+      return { text: `${ratio} vagas`, tone: "brand" };
   }
-}
-
-function CheckIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="8" cy="8" r="7" fill="currentColor" />
-      <path
-        d="M5 8.2L7.1 10.2L11 6"
-        stroke="#0a0a0a"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
 }
 
 function InfoIcon() {
@@ -68,80 +65,50 @@ function InfoIcon() {
       height="15"
       viewBox="0 0 16 16"
       fill="none"
-      className="fb-client-note__icon"
+      className="fb-agenda__note-icon"
       aria-hidden="true"
+      focusable="false"
     >
-      <circle cx="8" cy="8" r="7" stroke="rgba(255,255,255,0.4)" strokeWidth="1.3" />
-      <path
-        d="M8 7.2V11.2"
-        stroke="rgba(255,255,255,0.4)"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-      />
-      <circle cx="8" cy="5" r="0.9" fill="rgba(255,255,255,0.4)" />
+      <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M8 7.2V11.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <circle cx="8" cy="5" r="0.9" fill="currentColor" />
     </svg>
   );
 }
 
-function ChevronIcon() {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      style={{ flexShrink: 0, marginTop: 4 }}
-      aria-hidden="true"
-    >
-      <path
-        d="M6 3.5L11 8L6 12.5"
-        stroke="rgba(255,255,255,0.35)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/**
- * Navegação entre semanas. O design mostra só a semana atual, sem controle de semana:
- * os botões ficam onde o design tem espaço vazio (canto da grade no desktop, à direita
- * do título no mobile) e sem rótulo visível, para não alterar o layout.
- */
-function WeekNav({
-  variant,
-  weekStart,
-  onGo,
-}: {
-  variant: "corner" | "title";
-  weekStart: string;
-  onGo: (offset: number) => void;
-}) {
+/** Navegação entre semanas: botões com rótulo acessível e a semana em texto curto entre eles. */
+function WeekNav({ weekStart, onGo }: { weekStart: string; onGo: (offset: number) => void }) {
   return (
     <div
-      className={`fb-client-weeknav fb-client-weeknav--${variant}`}
+      className="fb-agenda__weeknav"
       role="group"
       aria-label={`Semana de ${formatWeekRange(weekStart)}`}
     >
-      <button
-        type="button"
-        className="fb-client-icon-btn"
-        aria-label="Semana anterior"
-        onClick={() => onGo(-1)}
-      >
-        ‹
-      </button>
-      <button
-        type="button"
-        className="fb-client-icon-btn"
-        aria-label="Próxima semana"
-        onClick={() => onGo(1)}
-      >
-        ›
-      </button>
+      <Button size="sm" aria-label="Semana anterior" onClick={() => onGo(-1)}>
+        <span aria-hidden="true">←</span>
+      </Button>
+      <b>{formatWeekRangeShort(weekStart)}</b>
+      <Button size="sm" aria-label="Próxima semana" onClick={() => onGo(1)}>
+        <span aria-hidden="true">→</span>
+      </Button>
     </div>
   );
+}
+
+/** Fim do item da lista do dia: a reserva (selo "Reservada") ou as vagas, sempre em texto. */
+function ItemEnd({ item }: { item: ClientAgendaItem }) {
+  const availability = availabilityBadge(item);
+  if (item.myReservationId) {
+    return (
+      <>
+        <Badge tone="ok" dot>
+          Reservada
+        </Badge>
+        <span>{availability.text}</span>
+      </>
+    );
+  }
+  return <Badge tone={availability.tone}>{availability.text}</Badge>;
 }
 
 export function ClientAgendaPage() {

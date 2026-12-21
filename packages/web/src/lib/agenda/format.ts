@@ -19,6 +19,8 @@ const MONTHS = [
 
 export const WEEKDAYS_SHORT = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
 
+const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
 function parts(date: string) {
   const [year, month, day] = date.split("-").map(Number);
   return { year, month, day };
@@ -37,6 +39,20 @@ export function formatWeekRange(weekStart: string): string {
     return `${start.day} – ${end.day} de ${MONTHS[end.month - 1]}`;
   }
   return `${start.day} de ${MONTHS[start.month - 1]} – ${end.day} de ${MONTHS[end.month - 1]}`;
+}
+
+/** "9 a 15 nov" ou "29 set a 5 out": a semana em uma linha curta, entre os botões de semana. */
+export function formatWeekRangeShort(weekStart: string): string {
+  const start = parts(weekStart);
+  const end = parts(addDays(weekStart, 6));
+  if (start.month === end.month) return `${start.day} a ${end.day} ${MONTHS_SHORT[end.month - 1]}`;
+  return `${start.day} ${MONTHS_SHORT[start.month - 1]} a ${end.day} ${MONTHS_SHORT[end.month - 1]}`;
+}
+
+/** "Seg" (e não "SEG"): o rótulo do chip de dia da agenda. */
+export function formatWeekdayChip(weekday: number): string {
+  const label = WEEKDAYS_SHORT[weekday];
+  return label.charAt(0) + label.slice(1).toLowerCase();
 }
 
 /** "SEG 15" (rótulo de coluna da agenda). */
@@ -70,6 +86,12 @@ export function formatDayHeading(date: string, weekday: number, today: string): 
 export function formatClassDay(startsAt: string): string {
   const { date } = utcToGymDateTime(startsAt);
   return date === gymToday() ? "Hoje" : formatShortDate(date, weekdayOf(date));
+}
+
+/** "Hoje" ou "03/11": o dia de uma aula sob o horário, nos itens do histórico. */
+export function formatClassDayShort(startsAt: string): string {
+  const { date } = utcToGymDateTime(startsAt);
+  return date === gymToday() ? "Hoje" : formatDayMonth(date);
 }
 
 /** "hoje às 07h00" ou "seg 05/10 às 07h00" — quando uma aula acontece, no meio de uma frase. */
